@@ -1,0 +1,108 @@
+"use client";
+
+import React, { useState } from "react";
+import "./Rating.css";
+import axios from "axios";
+import { toast } from "react-toastify";
+import { useUser } from "../../util/UserContext";
+import { Spinner } from "react-bootstrap";
+import { useRouter, useParams } from "next/navigation";
+
+const Rating = () => {
+  const [rating, setRating] = useState(0);
+  const [review, setReview] = useState("");
+  const { user, setUser } = useUser();
+  const [loading, setLoading] = useState(false);
+
+  const router = useRouter();
+  const params = useParams(); // if you need route params later
+
+  const handleStarClick = (starValue) => {
+    setRating(starValue);
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    if (rating === 0) {
+      toast.error("Please select a rating");
+      return;
+    }
+
+    if (review.trim() === "") {
+      toast.error("Please enter a review");
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const { data } = await axios.post(`/rating/rateUser`, {
+        rating,
+        description: review,
+        username: user.username,
+      });
+
+      toast.success(data.message);
+      setRating(0);
+      setReview("");
+    } catch (error) {
+      console.error(error);
+      if (error?.response?.data?.message) {
+        toast.error(error.response.data.message);
+        if (error.response.data.message === "Please Login") {
+          localStorage.removeItem("userInfo");
+          setUser(null);
+          await axios.get("/auth/logout");
+          router.push("/login");
+        }
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="rating-form-container">
+      <div className="inner-container">
+        <h2>Give a Rating</h2>
+
+        <form onSubmit={handleSubmit}>
+          <div className="rating-review">
+            <div className="star-rating">
+              <p style={{ color: "white", fontSize: "1rem" }}>
+                Rate stars out of 5:
+              </p>
+
+              {[1, 2, 3, 4, 5].map((value) => (
+                <span
+                  key={value}
+                  className={value <= rating ? "star filled" : "star"}
+                  onClick={() => handleStarClick(value)}
+                >
+                  ★
+                </span>
+              ))}
+            </div>
+
+            <textarea
+              placeholder="Write a review..."
+              value={review}
+              onChange={(e) => setReview(e.target.value)}
+              className="review-input"
+            />
+
+            <button type="submit" className="submit-button">
+              {loading ? (
+                <Spinner animation="border" variant="primary" />
+              ) : (
+                "Submit"
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+export default Rating;
